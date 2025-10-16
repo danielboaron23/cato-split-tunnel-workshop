@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Split Tunnel Policy - CATO Networks</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* ============================================
+           CSS RESET & BASE STYLES
+           ============================================ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* ============================================
+           CSS CUSTOM PROPERTIES (DESIGN TOKENS)
+           Easy to modify for workshop participants
+           ============================================ */
+        :root {
+            /* Primary Brand Colors */
+            --color-primary-green: #158864;
+            --color-logo-green: #00796B;
+            --color-light-green-bg: #f0f9f6;
+            /* Text Colors */
+            --color-text-primary: rgba(39, 60, 92, 0.9);
+            --color-text-secondary: rgba(39, 60, 92, 0.6);
+            --color-text-tertiary: rgba(39, 60, 92, 0.42);
+            --color-text-disabled: rgba(39, 60, 92, 0.26);
+            /* Background Colors */
+            --color-bg-white: #ffffff;
+            --color-bg-light: #f2f4f7;
+            --color-bg-sidebar: #e2e7ee;
+            --color-bg-chip: rgba(37, 49, 67, 0.04);
+            --color-bg-disabled: rgba(39, 60, 92, 0.08);
+            /* Border Colors */
+            --color-border-light: #e0e0e0;
+            --color-border-medium: #dce1ea;
+            --color-border-dark: #d2d9e4;
+            --color-border-chip: rgba(39, 60, 92, 0.12);
+            /* Typography */
+            --font-family: 'Roboto', -apple-system, sans-serif;
+            --font-size-base: 13px;
+            --font-size-sm: 12px;
+            --font-size-lg: 17px;
+            --font-weight-medium: 500;
+            /* Spacing */
+            --spacing-sm: 8px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            /* Layout */
+            --header-height: 56px;
+            --sidebar-width: 224px;
+            --shadow-header: 0px 5px 6px 0px rgba(0, 0, 0, 0.15);
+        }
+        
+        body { font-family: var(--font-family); font-size: var(--font-size-base); color: var(--color-text-primary); line-height: 1.5; }
+        .app-container { display: flex; flex-direction: column; min-height: 100vh; }
+        .content-wrapper { display: flex; flex: 1; }
+        
+        /* === TOP HEADER === */
+        .top-header { height: var(--header-height); background: var(--color-bg-white); box-shadow: var(--shadow-header); display: flex; align-items: center; z-index: 100; }
+        .logo-container { width: var(--sidebar-width); height: var(--header-height); background: var(--color-logo-green); display: flex; align-items: center; justify-content: center; }
+        .logo { color: white; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
+        .nav-tabs { display: flex; height: var(--header-height); margin-left: var(--spacing-md); }
+        .nav-tab { padding: 0 12px; height: var(--header-height); display: flex; align-items: center; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--color-text-primary); text-decoration: none; border-bottom: 4px solid transparent; transition: border-color 0.2s; }
+        .nav-tab:hover { border-bottom-color: rgba(21, 136, 100, 0.3); }
+        .nav-tab.active { color: var(--color-primary-green); border-bottom-color: var(--color-primary-green); }
+        .header-actions { margin-left: auto; display: flex; align-items: center; gap: var(--spacing-md); padding-right: var(--spacing-md); }
+        .icon-button { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: transparent; border: none; cursor: pointer; position: relative; }
+        .icon-button:hover { background: rgba(0, 0, 0, 0.05); }
+        .notification-badge { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; background: #f44336; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; font-weight: 700; }
+        .account-selector { display: flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--color-border-light); cursor: pointer; }
+        
+        /* === SIDEBAR === */
+        .sidebar { width: var(--sidebar-width); background: var(--color-bg-white); border-right: 1px solid var(--color-border-dark); overflow-y: auto; }
+        .sidebar-title { padding: 11px 16px; font-size: 13px; font-weight: 500; color: var(--color-primary-green); box-shadow: 0px 2px 1px -1px rgba(0,0,0,0.2); }
+        .menu-header { height: 42px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--color-bg-sidebar); border-top: 1px solid var(--color-border-dark); border-bottom: 1px solid var(--color-border-dark); cursor: pointer; }
+        .menu-header:hover { background: #d8dde5; }
+        .menu-header-title { font-size: 13px; color: var(--color-text-primary); }
+        .menu-header-title.section-label { color: rgba(0, 0, 0, 0.4); }
+        .menu-header-title.subsection-label { color: var(--color-text-tertiary); font-weight: 500; }
+        .menu-item { height: 40px; padding: 0 16px 0 38px; display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--color-text-primary); text-decoration: none; position: relative; border-bottom: 1px solid var(--color-border-light); }
+        .menu-item:hover { background: rgba(21, 136, 100, 0.05); }
+        .menu-item.active { background: var(--color-light-green-bg); color: rgba(0, 0, 0, 0.7); }
+        .menu-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--color-primary-green); }
+        
+        /* === MAIN CONTENT === */
+        .main-content { flex: 1; padding: 90px 30px 30px 30px; overflow-y: auto; }
+        .breadcrumb { font-size: 13px; color: var(--color-text-tertiary); margin-bottom: 16px; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .page-title { font-size: 17px; font-weight: 500; color: rgba(0, 0, 0, 0.7); }
+        .page-actions { display: flex; align-items: center; gap: 16px; }
+        .toggle-container { display: flex; align-items: center; gap: 8px; }
+        .toggle-switch { position: relative; width: 58px; height: 24px; background: rgba(21, 136, 100, 0.5); border-radius: 10px; cursor: pointer; }
+        .toggle-switch::before { content: ''; position: absolute; width: 28px; height: 28px; background: white; border-radius: 50%; top: -2px; right: -2px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .toggle-switch::after { content: '✓'; position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: var(--color-primary-green); font-size: 12px; font-weight: bold; }
+        .help-icon { width: 16px; height: 16px; border: 2px solid var(--color-text-secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--color-text-secondary); cursor: pointer; font-weight: bold; }
+        .btn-save { padding: 8px 28px; background: var(--color-bg-disabled); color: var(--color-text-disabled); border: none; border-radius: 4px; font-size: 13px; font-weight: 500; cursor: not-allowed; }
+        
+        /* === TABLE TOOLBAR === */
+        .table-toolbar { height: 52px; background: var(--color-bg-light); border: 1px solid var(--color-border-dark); border-radius: 4px 4px 0 0; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+        .search-container { position: relative; width: 278px; }
+        .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-secondary); }
+        .search-input { width: 100%; height: 30px; padding: 0 10px 0 34px; border: 1px solid rgba(39,60,92,0.23); border-radius: 4px; background: white; font-size: 13px; }
+        .search-input:focus { outline: none; border-color: var(--color-primary-green); }
+        .btn-new { height: 32px; padding: 0 10px; background: white; color: var(--color-primary-green); border: 1px solid var(--color-primary-green); border-radius: 4px; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .btn-new:hover { background: rgba(21, 136, 100, 0.05); }
+        
+        /* === TABLE === */
+        .table-container { border: 1px solid var(--color-border-dark); border-top: none; border-radius: 0 0 4px 4px; }
+        .policy-table { width: 100%; border-collapse: collapse; background: white; }
+        .policy-table thead th { height: 40px; padding: 0 16px; text-align: left; font-size: 13px; font-weight: 500; color: var(--color-text-primary); border-top: 1px solid var(--color-border-dark); border-bottom: 1px solid var(--color-border-dark); border-right: 1px solid var(--color-border-light); }
+        .policy-table thead th:last-child { border-right: none; }
+        .col-number { width: 56px; }
+        .col-name { width: 249px; }
+        .col-description { width: 206px; }
+        .col-users { width: 168px; }
+        .col-criteria { width: 278px; }
+        .col-configuration { width: 379px; }
+        .policy-table tbody td { padding: 8px 16px; vertical-align: top; font-size: 13px; border-right: 1px solid var(--color-border-medium); border-bottom: 1px solid var(--color-border-medium); }
+        .policy-table tbody td:last-child { border-right: none; }
+        .policy-table tbody tr:hover { background: rgba(0, 0, 0, 0.01); }
+        .default-rules-header { background: white; height: 40px; padding: 0 16px; font-size: 13px; font-weight: 500; display: flex; align-items: center; border-bottom: 1px solid var(--color-border-medium); }
+        
+        /* === CHIPS === */
+        .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; background: var(--color-bg-chip); border: 1px solid var(--color-border-chip); border-radius: 100px; font-size: 12px; white-space: nowrap; }
+        .chip-icon { width: 16px; height: 16px; }
+        .criteria-cell { display: flex; gap: 8px; }
+        .criteria-labels { display: flex; flex-direction: column; gap: 4px; min-width: 100px; }
+        .criteria-label { font-size: 13px; color: var(--color-text-secondary); line-height: 19.5px; }
+        .criteria-values { display: flex; flex-direction: column; gap: 4px; }
+        .config-cell { display: flex; gap: 8px; }
+        .config-labels { display: flex; flex-direction: column; gap: 4px; min-width: 132px; }
+        .config-label { font-size: 13px; color: var(--color-text-secondary); line-height: 19.5px; }
+        .config-values { display: flex; flex-direction: column; gap: 4px; }
+        .config-value { font-size: 13px; line-height: 19.5px; }
+        .config-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        
+        /* === ICONS === */
+        .icon-search, .icon-plus { fill: none; stroke: currentColor; stroke-width: 2; }
+        .icon-user, .icon-platform, .icon-category, .icon-country, .icon-app { fill: currentColor; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- TOP HEADER -->
+        <header class="top-header">
+            <div class="logo-container"><div class="logo">CATO</div></div>
+            <nav class="nav-tabs">
+                <a href="#" class="nav-tab">Home</a>
+                <a href="#" class="nav-tab">Network</a>
+                <a href="#" class="nav-tab active">Access</a>
+                <a href="#" class="nav-tab">Security</a>
+                <a href="#" class="nav-tab">Resources</a>
+                <a href="#" class="nav-tab">Account</a>
+            </nav>
+            <div class="header-actions">
+                <button class="icon-button">
+                    <span class="notification-badge">4</span>
+                    <svg width="20" height="20" viewBox="0 0 20 20">
+                        <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M10 6v4l3 3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                    </svg>
+                </button>
+                <button class="icon-button">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M10 2l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z"/>
+                    </svg>
+                </button>
+                <button class="icon-button">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <circle cx="10" cy="5" r="3"/>
+                        <path d="M4 18c0-3.5 2.5-6 6-6s6 2.5 6 6"/>
+                    </svg>
+                </button>
+                <button class="icon-button">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <circle cx="10" cy="10" r="8"/>
+                        <text x="10" y="14" font-size="10" fill="white" text-anchor="middle">LO</text>
+                    </svg>
+                </button>
+                <div class="account-selector">
+                    <span>Single_account</span>
+                    <svg width="12" height="12" viewBox="0 0 12 12">
+                        <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                    </svg>
+                </div>
+            </div>
+        </header>
+        
+        <div class="content-wrapper">
+            <!-- SIDEBAR -->
+            <aside class="sidebar">
+                <div class="sidebar-title">Access</div>
+                <div class="menu-section">
+                    <div class="menu-header">
+                        <span class="menu-header-title">Access Monitoring</span>
+                        <svg width="14" height="8" viewBox="0 0 14 8">
+                            <path d="M1 1l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="menu-section">
+                    <div class="menu-header">
+                        <span class="menu-header-title section-label">GENERAL</span>
+                        <svg width="8" height="14" viewBox="0 0 8 14">
+                            <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="menu-section">
+                    <div class="menu-header">
+                        <span class="menu-header-title">Access Configuration</span>
+                        <svg width="14" height="8" viewBox="0 0 14 8">
+                            <path d="M1 1l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="menu-items">
+                        <div class="menu-header">
+                            <span class="menu-header-title subsection-label">IDENTITY</span>
+                            <svg width="8" height="14" viewBox="0 0 8 14">
+                                <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <div class="menu-header">
+                            <span class="menu-header-title subsection-label">AUTHENTICATION</span>
+                            <svg width="8" height="14" viewBox="0 0 8 14">
+                                <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <div class="menu-header">
+                            <span class="menu-header-title subsection-label">CLIENT ACCESS CONTROL</span>
+                            <svg width="14" height="8" viewBox="0 0 14 8">
+                                <path d="M1 1l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <a href="#" class="menu-item">Client connectivity policy</a>
+                        <a href="#" class="menu-item">Client Access</a>
+                        <a href="#" class="menu-item">Client Rollout</a>
+                        <a href="#" class="menu-item">Always-On Policy</a>
+                        <a href="#" class="menu-item active">Split Tunnel Policy</a>
+                        <a href="#" class="menu-item">IP Allocation Policy</a>
+                        <a href="#" class="menu-item">Proxy Configuration Policy</a>
+                        <a href="#" class="menu-item">DNS Settings Policy</a>
+                        <a href="#" class="menu-item">Trusted Networks</a>
+                        <div class="menu-header">
+                            <span class="menu-header-title subsection-label">BROWSER ACCESS</span>
+                            <svg width="8" height="14" viewBox="0 0 8 14">
+                                <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+            
+            <!-- MAIN CONTENT -->
+            <main class="main-content">
+                <div class="breadcrumb">Access / Split Tunnel Policy</div>
+                <div class="page-header">
+                    <h1 class="page-title">Split Tunnel Policy</h1>
+                    <div class="page-actions">
+                        <div class="toggle-container">
+                            <div class="toggle-switch"></div>
+                            <span class="toggle-label">Enabled</span>
+                        </div>
+                        <div class="help-icon">?</div>
+                        <button class="btn-save">Save</button>
+                    </div>
+                </div>
+                
+                <!-- TABLE TOOLBAR -->
+                <div class="table-toolbar">
+                    <div class="search-container">
+                        <svg class="search-icon" viewBox="0 0 16 16">
+                            <circle cx="7" cy="7" r="5" class="icon-search"/>
+                            <line x1="11" y1="11" x2="15" y2="15" class="icon-search"/>
+                        </svg>
+                        <input type="text" class="search-input" placeholder="Search">
+                    </div>
+                    <button class="btn-new">
+                        <svg width="16" height="16" viewBox="0 0 16 16">
+                            <line x1="8" y1="2" x2="8" y2="14" class="icon-plus"/>
+                            <line x1="2" y1="8" x2="14" y2="8" class="icon-plus"/>
+                        </svg>
+                        New
+                    </button>
+                </div>
+                
+                <!-- DATA TABLE -->
+                <div class="table-container">
+                    <table class="policy-table">
+                        <thead>
+                            <tr>
+                                <th class="col-number">#</th>
+                                <th class="col-name">Name</th>
+                                <th class="col-description">Description</th>
+                                <th class="col-users">Users/Groups</th>
+                                <th class="col-criteria">Criteria</th>
+                                <th class="col-configuration">Configuration</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Row 1 -->
+                            <tr>
+                                <td>1</td>
+                                <td>Exclude Zoom</td>
+                                <td>All to Cato - Exclude Zoom</td>
+                                <td>
+                                    <div class="chip">
+                                        <svg class="chip-icon icon-user" viewBox="0 0 16 16">
+                                            <circle cx="8" cy="5" r="3"/>
+                                            <path d="M3 14c0-2.5 2-4.5 5-4.5s5 2 5 4.5"/>
+                                        </svg>
+                                        All users
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="criteria-cell">
+                                        <div class="criteria-labels">
+                                            <div class="criteria-label">Platform:</div>
+                                            <div class="criteria-label">Source Network:</div>
+                                        </div>
+                                        <div class="criteria-values">
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <rect x="2" y="3" width="12" height="10" rx="1"/>
+                                                    <line x1="2" y1="6" x2="14" y2="6"/>
+                                                </svg>
+                                                Windows
+                                            </div>
+                                            <div class="chip">Any network</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">Excluded Destinations:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">All Ports & Protocols</div>
+                                            <div class="config-value">Route to Cato</div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-app" viewBox="0 0 16 16">
+                                                    <rect x="3" y="3" width="10" height="10" rx="2"/>
+                                                    <circle cx="8" cy="8" r="2"/>
+                                                </svg>
+                                                Zoom
+                                            </div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 2 -->
+                            <tr>
+                                <td>2</td>
+                                <td>Exclude private destinations for RnD</td>
+                                <td>Web-only - Private Access is delivered via 3rd party SD-WAN</td>
+                                <td>
+                                    <div class="chip">
+                                        <svg class="chip-icon icon-user" viewBox="0 0 16 16">
+                                            <circle cx="8" cy="5" r="3"/>
+                                            <path d="M3 14c0-2.5 2-4.5 5-4.5s5 2 5 4.5"/>
+                                        </svg>
+                                        RnD
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="criteria-cell">
+                                        <div class="criteria-labels">
+                                            <div class="criteria-label">Platform:</div>
+                                            <div class="criteria-label">Source Network:</div>
+                                            <div class="criteria-label">Country:</div>
+                                        </div>
+                                        <div class="criteria-values">
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <circle cx="8" cy="8" r="6"/>
+                                                    <path d="M8 2v12M2 8h12"/>
+                                                </svg>
+                                                macOS
+                                            </div>
+                                            <div class="chip">All managed networks</div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-country" viewBox="0 0 16 16">
+                                                    <circle cx="8" cy="8" r="5" fill="none" stroke="currentColor"/>
+                                                    <path d="M3 8h10M8 3c-2 2-2 8 0 10M8 3c2 2 2 8 0 10" fill="none" stroke="currentColor"/>
+                                                </svg>
+                                                Israel
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">Excluded DNS:</div>
+                                            <div class="config-label">Excluded Destinations:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">Web-only (PAC based)</div>
+                                            <div class="config-value">Route to Cato</div>
+                                            <div class="config-value">Defined</div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-category" viewBox="0 0 16 16">
+                                                    <rect x="2" y="2" width="5" height="5" rx="1"/>
+                                                    <rect x="9" y="2" width="5" height="5" rx="1"/>
+                                                    <rect x="2" y="9" width="5" height="5" rx="1"/>
+                                                </svg>
+                                                RFC-1918
+                                            </div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 3 -->
+                            <tr>
+                                <td>3</td>
+                                <td>Local apps for UK finance team</td>
+                                <td>Local Apps via 3rd Party SD-WAN</td>
+                                <td>
+                                    <div class="chip">
+                                        <svg class="chip-icon icon-user" viewBox="0 0 16 16">
+                                            <circle cx="8" cy="5" r="3"/>
+                                            <path d="M3 14c0-2.5 2-4.5 5-4.5s5 2 5 4.5"/>
+                                        </svg>
+                                        UK Finance Team
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="criteria-cell">
+                                        <div class="criteria-labels">
+                                            <div class="criteria-label">Platform:</div>
+                                            <div class="criteria-label">Source Network:</div>
+                                            <div class="criteria-label">Country:</div>
+                                        </div>
+                                        <div class="criteria-values">
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <rect x="2" y="3" width="12" height="10" rx="1"/>
+                                                    <line x1="2" y1="6" x2="14" y2="6"/>
+                                                </svg>
+                                                Windows
+                                            </div>
+                                            <div class="chip">All managed networks</div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-country" viewBox="0 0 16 16">
+                                                    <circle cx="8" cy="8" r="5" fill="none" stroke="currentColor"/>
+                                                    <path d="M3 8h10M8 3c-2 2-2 8 0 10M8 3c2 2 2 8 0 10" fill="none" stroke="currentColor"/>
+                                                </svg>
+                                                UK
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">Excluded DNS:</div>
+                                            <div class="config-label">Excluded Destinations:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">All Ports & Protocols</div>
+                                            <div class="config-value">Route to Cato</div>
+                                            <div class="config-value">Defined</div>
+                                            <div class="config-chips">
+                                                <div class="chip">
+                                                    <svg class="chip-icon icon-app" viewBox="0 0 16 16">
+                                                        <rect x="3" y="3" width="10" height="10" rx="2"/>
+                                                        <circle cx="8" cy="8" r="2"/>
+                                                    </svg>
+                                                    myapp.uk.local
+                                                </div>
+                                                <div class="chip">
+                                                    <svg class="chip-icon icon-category" viewBox="0 0 16 16">
+                                                        <rect x="2" y="2" width="5" height="5" rx="1"/>
+                                                        <rect x="9" y="2" width="5" height="5" rx="1"/>
+                                                        <rect x="2" y="9" width="5" height="5" rx="1"/>
+                                                    </svg>
+                                                    RFC-1918
+                                                </div>
+                                            </div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 4 -->
+                            <tr>
+                                <td>4</td>
+                                <td>Global tech support team</td>
+                                <td>Web-only - Co-exist with 3rd Party VPN</td>
+                                <td>
+                                    <div class="chip">
+                                        <svg class="chip-icon icon-user" viewBox="0 0 16 16">
+                                            <circle cx="8" cy="5" r="3"/>
+                                            <path d="M3 14c0-2.5 2-4.5 5-4.5s5 2 5 4.5"/>
+                                        </svg>
+                                        Technical Support
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="criteria-cell">
+                                        <div class="criteria-labels">
+                                            <div class="criteria-label">Platform:</div>
+                                        </div>
+                                        <div class="criteria-values">
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <rect x="2" y="3" width="12" height="10" rx="1"/>
+                                                    <line x1="2" y1="6" x2="14" y2="6"/>
+                                                </svg>
+                                                Windows
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">Excluded DNS:</div>
+                                            <div class="config-label">Excluded Destinations:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">Web-only (PAC based)</div>
+                                            <div class="config-value">Route to Cato</div>
+                                            <div class="config-value">Defined</div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-category" viewBox="0 0 16 16">
+                                                    <rect x="2" y="2" width="5" height="5" rx="1"/>
+                                                    <rect x="9" y="2" width="5" height="5" rx="1"/>
+                                                    <rect x="2" y="9" width="5" height="5" rx="1"/>
+                                                </svg>
+                                                RFC-1918
+                                            </div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 5 -->
+                            <tr>
+                                <td>5</td>
+                                <td>Contractors</td>
+                                <td>All traffic to Acme destinations</td>
+                                <td>
+                                    <div class="chip">
+                                        <svg class="chip-icon icon-user" viewBox="0 0 16 16">
+                                            <circle cx="8" cy="5" r="3"/>
+                                            <path d="M3 14c0-2.5 2-4.5 5-4.5s5 2 5 4.5"/>
+                                        </svg>
+                                        Contractor group
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="criteria-cell">
+                                        <div class="criteria-labels">
+                                            <div class="criteria-label">Platform:</div>
+                                        </div>
+                                        <div class="criteria-values">
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <rect x="2" y="3" width="12" height="10" rx="1"/>
+                                                    <line x1="2" y1="6" x2="14" y2="6"/>
+                                                </svg>
+                                                Windows
+                                            </div>
+                                            <div class="chip">
+                                                <svg class="chip-icon icon-platform" viewBox="0 0 16 16">
+                                                    <circle cx="8" cy="8" r="6"/>
+                                                    <path d="M8 2v12M2 8h12"/>
+                                                </svg>
+                                                macOS
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">Included Destinations:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">All Ports & Protocols</div>
+                                            <div class="config-value">Route only selected to Cato</div>
+                                            <div class="config-chips">
+                                                <div class="chip">
+                                                    <svg class="chip-icon icon-app" viewBox="0 0 16 16">
+                                                        <rect x="3" y="3" width="10" height="10" rx="2"/>
+                                                        <circle cx="8" cy="8" r="2"/>
+                                                    </svg>
+                                                    mycustomerapp.acme.com
+                                                </div>
+                                                <div class="chip">
+                                                    <svg class="chip-icon icon-category" viewBox="0 0 16 16">
+                                                        <rect x="2" y="2" width="5" height="5" rx="1"/>
+                                                        <rect x="9" y="2" width="5" height="5" rx="1"/>
+                                                        <rect x="2" y="9" width="5" height="5" rx="1"/>
+                                                    </svg>
+                                                    RFC-1918
+                                                </div>
+                                            </div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <!-- DEFAULT RULES -->
+                    <div class="default-rules-header">Default Rules:</div>
+                    <table class="policy-table">
+                        <tbody>
+                            <tr>
+                                <td class="col-number"></td>
+                                <td class="col-name">Default Routing rule</td>
+                                <td class="col-description"></td>
+                                <td class="col-users"><div class="chip">Any</div></td>
+                                <td class="col-criteria"><div class="chip">Any</div></td>
+                                <td class="col-configuration">
+                                    <div class="config-cell">
+                                        <div class="config-labels">
+                                            <div class="config-label">Coverage:</div>
+                                            <div class="config-label">Policy:</div>
+                                            <div class="config-label">LAN Access:</div>
+                                        </div>
+                                        <div class="config-values">
+                                            <div class="config-value">All Ports & Protocols</div>
+                                            <div class="config-value">Route to Cato</div>
+                                            <div class="config-value">Allow</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </div>
+    <script>
+        console.log('Split Tunnel Policy - Ready for workshop!');
+        document.querySelectorAll('.policy-table tbody tr').forEach(row => {
+            row.addEventListener('mouseenter', () => console.log('Row:', row.cells[1]?.textContent));
+        });
+    </script>
+</body>
+</html>
